@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>JavaScript Calculator – Practical</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<style>
+/* ── Reset & Base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #0b0f1a;
+  --surface:   #131929;
+  --surface2:  #1a2238;
+  --border:    #263050;
+  --accent:    #4f9eff;
+  --accent2:   #ff6b6b;
+  --accent3:   #ffd166;
+  --accent4:   #06d6a0;
+  --text:      #e8edf8;
+  --muted:     #7a8aaa;
+  --btn-num:   #1a2238;
+  --btn-op:    #1e2d4a;
+  --btn-eq:    #1a3a6e;
+  --shadow:    0 8px 32px rgba(0,0,0,0.5);
+  --radius:    14px;
+}
+
+body {
+  font-family: 'Outfit', sans-serif;
+  background: var(--bg);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background-image:
+    radial-gradient(ellipse at 20% 20%, rgba(79,158,255,0.07) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 80%, rgba(255,107,107,0.07) 0%, transparent 50%);
+}
+
+/* ── Page title ── */
+.page-title {
+  text-align: center;
+  margin-bottom: 28px;
+  animation: fadeDown .5s ease both;
+}
+.page-title h1 {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.5px;
+}
+.page-title p {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.badge {
+  display: inline-block;
+  background: rgba(79,158,255,0.15);
+  color: var(--accent);
+  border: 1px solid rgba(79,158,255,0.3);
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 10px;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+/* ── Calculator shell ── */
+.calc-shell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 28px;
+  width: 360px;
+  box-shadow: var(--shadow), 0 0 0 1px rgba(255,255,255,0.03) inset;
+  animation: popIn .4s cubic-bezier(.34,1.56,.64,1) both;
+}
+
+/* ── Display ── */
+.display-wrap {
+  background: #080c16;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px 14px;
+  margin-bottom: 20px;
+  min-height: 94px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  position: relative;
+  overflow: hidden;
+}
+.display-wrap::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(79,158,255,0.4), transparent);
+}
+.display-expr {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12.5px;
+  color: var(--muted);
+  min-height: 18px;
+  text-align: right;
+  letter-spacing: .5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 6px;
+}
+.display-main {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 36px;
+  color: var(--text);
+  text-align: right;
+  letter-spacing: -1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color .15s;
+  line-height: 1;
+}
+.display-main.error { color: var(--accent2); font-size: 20px; }
+.display-main.result { color: var(--accent4); }
+
+/* ── Mode tabs ── */
+.mode-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.mode-tab {
+  flex: 1;
+  padding: 7px 0;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  border-radius: 8px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .18s;
+  letter-spacing: .3px;
+}
+.mode-tab:hover { color: var(--text); border-color: #3a4a6a; }
+.mode-tab.active { background: rgba(79,158,255,0.12); color: var(--accent); border-color: rgba(79,158,255,0.4); }
+
+/* ── Button grid ── */
+.btn-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+/* ── Buttons ── */
+.btn {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0;
+  height: 62px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .12s;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+.btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: white;
+  opacity: 0;
+  transition: opacity .1s;
+  border-radius: inherit;
+}
+.btn:active::after { opacity: .06; }
+.btn:active { transform: scale(.95); }
+
+.btn-num {
+  background: var(--btn-num);
+  color: var(--text);
+}
+.btn-num:hover { background: #202d44; border-color: #3a4a6a; }
+
+.btn-op {
+  background: var(--btn-op);
+  color: var(--accent);
+  font-size: 22px;
+  border-color: rgba(79,158,255,0.2);
+}
+.btn-op:hover { background: #253655; border-color: rgba(79,158,255,0.4); }
+
+.btn-fn {
+  background: #1e2a1e;
+  color: var(--accent4);
+  font-size: 14px;
+  font-weight: 600;
+  border-color: rgba(6,214,160,0.2);
+}
+.btn-fn:hover { background: #243224; border-color: rgba(6,214,160,0.4); }
+
+.btn-clear {
+  background: #2a1e1e;
+  color: var(--accent2);
+  font-size: 15px;
+  font-weight: 600;
+  border-color: rgba(255,107,107,0.2);
+}
+.btn-clear:hover { background: #321e1e; border-color: rgba(255,107,107,0.4); }
+
+.btn-eq {
+  background: linear-gradient(135deg, #1e4b9e, #2d6fd4);
+  color: #fff;
+  border-color: rgba(79,158,255,0.3);
+  font-size: 24px;
+  box-shadow: 0 4px 16px rgba(45,111,212,0.3);
+}
+.btn-eq:hover { background: linear-gradient(135deg, #2358b8, #3a7fe0); box-shadow: 0 4px 20px rgba(45,111,212,0.5); }
+
+.btn-zero { grid-column: span 2; }
+
+.btn-special {
+  background: #1e1a2e;
+  color: var(--accent3);
+  font-size: 13px;
+  font-weight: 600;
+  border-color: rgba(255,209,102,0.2);
+}
+.btn-special:hover { background: #28223a; border-color: rgba(255,209,102,0.4); }
+
+/* ripple */
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.15);
+  transform: scale(0);
+  animation: ripple .4s linear;
+  pointer-events: none;
+}
+@keyframes ripple { to { transform: scale(4); opacity: 0; } }
+
+/* ── History panel ── */
+.history-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  width: 360px;
+  margin-top: 16px;
+  overflow: hidden;
+  animation: fadeUp .4s ease both .1s;
+}
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.history-header span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: .6px;
+  text-transform: uppercase;
+}
+.history-clear {
+  background: none;
+  border: none;
+  color: var(--accent2);
+  font-size: 11px;
+  font-family: 'Outfit', sans-serif;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 4px;
+  transition: background .15s;
+}
+.history-clear:hover { background: rgba(255,107,107,0.1); }
+.history-list {
+  max-height: 140px;
+  overflow-y: auto;
+  padding: 6px 0;
+}
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 18px;
+  cursor: pointer;
+  transition: background .12s;
+  border-radius: 6px;
+  margin: 0 6px;
+}
+.history-item:hover { background: var(--surface2); }
+.history-expr { font-size: 12px; color: var(--muted); font-family: 'Share Tech Mono', monospace; }
+.history-res  { font-size: 14px; color: var(--accent4); font-family: 'Share Tech Mono', monospace; font-weight: 600; }
+.history-empty { padding: 18px; text-align: center; font-size: 13px; color: var(--muted); }
+
+/* scrollbar */
+.history-list::-webkit-scrollbar { width: 4px; }
+.history-list::-webkit-scrollbar-track { background: transparent; }
+.history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ── Animations ── */
+@keyframes fadeDown { from { opacity:0; transform:translateY(-16px); } to { opacity:1; transform:translateY(0); } }
+@keyframes fadeUp   { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+@keyframes popIn    { from { opacity:0; transform:scale(.94); } to { opacity:1; transform:scale(1); } }
+@keyframes shake    { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
+.shake { animation: shake .35s ease; }
+
+/* ── Prompt modal overlay ── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.65);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+  opacity: 0; pointer-events: none;
+  transition: opacity .2s;
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 28px 28px 22px;
+  width: 300px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  transform: scale(.95); transition: transform .2s;
+}
+.modal-overlay.open .modal { transform: scale(1); }
+.modal h3 { font-size: 16px; color: var(--text); margin-bottom: 6px; font-weight: 600; }
+.modal p  { font-size: 13px; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
+.modal input {
+  width: 100%;
+  background: #080c16;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 16px;
+  color: var(--text);
+  outline: none;
+  margin-bottom: 16px;
+  transition: border-color .15s;
+}
+.modal input:focus { border-color: var(--accent); }
+.modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.modal-btn {
+  padding: 8px 20px;
+  border-radius: 8px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 13px; font-weight: 600;
+  cursor: pointer; border: none; transition: all .15s;
+}
+.modal-btn-cancel { background: var(--surface2); color: var(--muted); }
+.modal-btn-cancel:hover { color: var(--text); }
+.modal-btn-ok { background: var(--accent); color: #fff; }
+.modal-btn-ok:hover { background: #70b3ff; }
+
+/* ── Alert toast ── */
+.toast {
+  position: fixed;
+  bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: #2a1818;
+  border: 1px solid rgba(255,107,107,0.4);
+  color: var(--accent2);
+  padding: 12px 22px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  z-index: 999;
+  opacity: 0; pointer-events: none;
+  transition: all .25s;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.info { background: #162232; border-color: rgba(79,158,255,0.4); color: var(--accent); }
+.toast.success { background: #162a20; border-color: rgba(6,214,160,0.4); color: var(--accent4); }
+</style>
+</head>
+<body>
+
+<!-- Page title -->
+<div class="page-title">
+  <div class="badge">JavaScript Practical</div>
+  <h1>Smart Calculator</h1>
+  <p>HTML + CSS + JavaScript · Validation · Prompt &amp; Alert</p>
+</div>
+
+<!-- Calculator shell -->
+<div class="calc-shell">
+
+  <!-- Display -->
+  <div class="display-wrap">
+    <div class="display-expr" id="expr"></div>
+    <div class="display-main" id="display">0</div>
+  </div>
+
+  <!-- Mode tabs -->
+  <div class="mode-tabs">
+    <button class="mode-tab active" onclick="setMode('standard')" id="tab-standard">Standard</button>
+    <button class="mode-tab" onclick="setMode('scientific')" id="tab-scientific">Scientific</button>
+    <button class="mode-tab" onclick="setMode('prompt')" id="tab-prompt">Prompt Mode</button>
+  </div>
+
+  <!-- Button grid (Standard) -->
+  <div class="btn-grid" id="grid-standard">
+    <!-- Row 1 -->
+    <button class="btn btn-clear" onclick="clearAll()">AC</button>
+    <button class="btn btn-clear" onclick="clearEntry()">CE</button>
+    <button class="btn btn-op"    onclick="appendOp('%')">%</button>
+    <button class="btn btn-op"    onclick="appendOp('/')">÷</button>
+    <!-- Row 2 -->
+    <button class="btn btn-num"   onclick="appendNum('7')">7</button>
+    <button class="btn btn-num"   onclick="appendNum('8')">8</button>
+    <button class="btn btn-num"   onclick="appendNum('9')">9</button>
+    <button class="btn btn-op"    onclick="appendOp('*')">×</button>
+    <!-- Row 3 -->
+    <button class="btn btn-num"   onclick="appendNum('4')">4</button>
+    <button class="btn btn-num"   onclick="appendNum('5')">5</button>
+    <button class="btn btn-num"   onclick="appendNum('6')">6</button>
+    <button class="btn btn-op"    onclick="appendOp('-')">−</button>
+    <!-- Row 4 -->
+    <button class="btn btn-num"   onclick="appendNum('1')">1</button>
+    <button class="btn btn-num"   onclick="appendNum('2')">2</button>
+    <button class="btn btn-num"   onclick="appendNum('3')">3</button>
+    <button class="btn btn-op"    onclick="appendOp('+')">+</button>
+    <!-- Row 5 -->
+    <button class="btn btn-num btn-zero" onclick="appendNum('0')">0</button>
+    <button class="btn btn-num"   onclick="appendDot()">.</button>
+    <button class="btn btn-eq"    onclick="calculate()">=</button>
+  </div>
+
+  <!-- Button grid (Scientific) -->
+  <div class="btn-grid" id="grid-scientific" style="display:none">
+    <button class="btn btn-fn"     onclick="calcSqrt()">√x</button>
+    <button class="btn btn-special" onclick="calcSquare()">x²</button>
+    <button class="btn btn-special" onclick="calcCube()">x³</button>
+    <button class="btn btn-special" onclick="calcInverse()">1/x</button>
+    <button class="btn btn-fn"     onclick="calcSin()">sin</button>
+    <button class="btn btn-fn"     onclick="calcCos()">cos</button>
+    <button class="btn btn-fn"     onclick="calcTan()">tan</button>
+    <button class="btn btn-fn"     onclick="calcLog()">log</button>
+    <button class="btn btn-fn"     onclick="calcLn()">ln</button>
+    <button class="btn btn-special" onclick="appendNum(String(Math.PI.toFixed(8)))">π</button>
+    <button class="btn btn-special" onclick="appendNum(String(Math.E.toFixed(8)))">e</button>
+    <button class="btn btn-fn"     onclick="calcFactorial()">n!</button>
+    <button class="btn btn-clear"  onclick="clearAll()">AC</button>
+    <button class="btn btn-op"     onclick="appendOp('/')">÷</button>
+    <button class="btn btn-op"     onclick="appendOp('*')">×</button>
+    <button class="btn btn-op"     onclick="appendOp('-')">−</button>
+    <button class="btn btn-num"    onclick="appendNum('7')">7</button>
+    <button class="btn btn-num"    onclick="appendNum('8')">8</button>
+    <button class="btn btn-num"    onclick="appendNum('9')">9</button>
+    <button class="btn btn-op"     onclick="appendOp('+')">+</button>
+    <button class="btn btn-num"    onclick="appendNum('4')">4</button>
+    <button class="btn btn-num"    onclick="appendNum('5')">5</button>
+    <button class="btn btn-num"    onclick="appendNum('6')">6</button>
+    <button class="btn btn-eq"     onclick="calculate()" style="grid-row:span 2; height:134px">=</button>
+    <button class="btn btn-num"    onclick="appendNum('1')">1</button>
+    <button class="btn btn-num"    onclick="appendNum('2')">2</button>
+    <button class="btn btn-num"    onclick="appendNum('3')">3</button>
+    <button class="btn btn-num btn-zero" onclick="appendNum('0')">0</button>
+    <button class="btn btn-num"    onclick="appendDot()">.</button>
+    <button class="btn btn-clear"  onclick="clearEntry()">⌫</button>
+  </div>
+
+  <!-- Prompt mode placeholder -->
+  <div id="grid-prompt" style="display:none">
+    <div style="text-align:center;padding:10px 0 4px">
+      <p style="color:var(--muted);font-size:13px;margin-bottom:16px;line-height:1.6">
+        Enter values via <strong style="color:var(--accent)">prompt()</strong> dialogs.<br/>
+        Choose an operation below.
+      </p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <button class="btn btn-op" style="height:52px;font-size:14px" onclick="promptCalc('+')">＋ Add</button>
+        <button class="btn btn-op" style="height:52px;font-size:14px" onclick="promptCalc('-')">－ Subtract</button>
+        <button class="btn btn-op" style="height:52px;font-size:14px" onclick="promptCalc('*')">× Multiply</button>
+        <button class="btn btn-op" style="height:52px;font-size:14px" onclick="promptCalc('/')">÷ Divide</button>
+        <button class="btn btn-fn" style="height:52px;font-size:14px" onclick="promptCalc('sq')">x² Square</button>
+        <button class="btn btn-fn" style="height:52px;font-size:14px" onclick="promptCalc('sqrt')">√ Sqrt</button>
+        <button class="btn btn-special" style="height:52px;font-size:14px;grid-column:span 2" onclick="promptCalc('%')">% Modulus</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- History panel -->
+<div class="history-panel">
+  <div class="history-header">
+    <span>History</span>
+    <button class="history-clear" onclick="clearHistory()">Clear</button>
+  </div>
+  <div class="history-list" id="historyList">
+    <div class="history-empty" id="historyEmpty">No calculations yet.</div>
+  </div>
+</div>
+
+<!-- Custom Prompt Modal (replaces native prompt for in-page demo) -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3 id="modalTitle">Enter Value</h3>
+    <p id="modalMsg">Please enter a number:</p>
+    <input type="text" id="modalInput" placeholder="e.g. 42" autocomplete="off"/>
+    <div class="modal-btns">
+      <button class="modal-btn modal-btn-cancel" onclick="modalCancel()">Cancel</button>
+      <button class="modal-btn modal-btn-ok"     onclick="modalOk()">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast alert -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ───────────────────────────────────────────────
+//  STATE
+// ───────────────────────────────────────────────
+let currentInput = '';
+let expression   = '';
+let shouldReset  = false;
+let history      = [];
+let currentMode  = 'standard';
+
+// ───────────────────────────────────────────────
+//  DISPLAY HELPERS
+// ───────────────────────────────────────────────
+const disp = () => document.getElementById('display');
+const expr = () => document.getElementById('expr');
+
+function updateDisplay(val, type = '') {
+  const d = disp();
+  d.textContent = val;
+  d.className = 'display-main' + (type ? ' ' + type : '');
+}
+
+function updateExpr(val) {
+  expr().textContent = val;
+}
+
+// ───────────────────────────────────────────────
+//  RIPPLE EFFECT
+// ───────────────────────────────────────────────
+document.querySelectorAll('.btn').forEach(btn => {
+  btn.addEventListener('click', function(e) {
+    const r = document.createElement('span');
+    r.className = 'ripple';
+    const rect = this.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    r.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX-rect.left-size/2}px;top:${e.clientY-rect.top-size/2}px`;
+    this.appendChild(r);
+    setTimeout(() => r.remove(), 400);
+  });
+});
+
+// ───────────────────────────────────────────────
+//  MODE SWITCHING
+// ───────────────────────────────────────────────
+function setMode(mode) {
+  currentMode = mode;
+  ['standard','scientific','prompt'].forEach(m => {
+    document.getElementById('grid-' + m).style.display  = (m === mode) ? '' : 'none';
+    document.getElementById('tab-'  + m).classList.toggle('active', m === mode);
+  });
+  clearAll();
+}
+
+// ───────────────────────────────────────────────
+//  INPUT HANDLERS
+// ───────────────────────────────────────────────
+function appendNum(n) {
+  if (shouldReset) { currentInput = ''; shouldReset = false; }
+  if (currentInput.replace('-','').length >= 15) {
+    showToast('Maximum digit limit reached', 'error');
+    return;
+  }
+  currentInput += n;
+  updateDisplay(currentInput);
+  updateExpr(expression + currentInput);
+}
+
+function appendDot() {
+  if (shouldReset) { currentInput = '0'; shouldReset = false; }
+  if (currentInput.includes('.')) {
+    showToast('Number already has a decimal point', 'error');
+    return;
+  }
+  if (currentInput === '' || currentInput === '-') currentInput += '0';
+  currentInput += '.';
+  updateDisplay(currentInput);
+}
+
+function appendOp(op) {
+  // ── VALIDATION: check for double operators ──
+  if (currentInput === '' && expression !== '') {
+    // Replace the last operator
+    expression = expression.slice(0, -1) + op;
+    updateExpr(expression);
+    return;
+  }
+  if (currentInput === '' && expression === '') {
+    showToast('Enter a number first!', 'error');
+    shakeDisplay();
+    return;
+  }
+  expression += currentInput + op;
+  currentInput = '';
+  updateExpr(expression);
+  updateDisplay(opSymbol(op));
+  shouldReset = false;
+}
+
+function opSymbol(op) {
+  return {'+':'+','−':'-','*':'×','/':'÷','%':'%'}[op] || op;
+}
+
+function clearAll() {
+  currentInput = '';
+  expression   = '';
+  shouldReset  = false;
+  updateDisplay('0');
+  updateExpr('');
+}
+
+function clearEntry() {
+  if (currentInput.length > 0) {
+    currentInput = currentInput.slice(0, -1);
+    updateDisplay(currentInput || '0');
+  }
+}
+
+// ───────────────────────────────────────────────
+//  CALCULATE (standard)
+// ───────────────────────────────────────────────
+function calculate() {
+  if (currentInput === '' && expression === '') {
+    showToast('Nothing to calculate!', 'error');
+    shakeDisplay();
+    return;
+  }
+
+  let fullExpr = expression + currentInput;
+
+  // ── VALIDATION: trailing operator ──
+  if (/[+\-*/%]$/.test(fullExpr)) {
+    showToast('Expression is incomplete!', 'error');
+    shakeDisplay();
+    return;
+  }
+
+  // ── VALIDATION: division by zero ──
+  if (/\/\s*0(\.0+)?$/.test(fullExpr.replace(/\s/g,''))) {
+    updateDisplay('Cannot ÷ by 0', 'error');
+    updateExpr(fullExpr + ' =');
+    showToast('Division by zero is undefined!', 'error');
+    shakeDisplay();
+    currentInput = '';
+    shouldReset  = true;
+    return;
+  }
+
+  try {
+    // Replace display operators with JS operators
+    let jsExpr = fullExpr;
+    let result = Function('"use strict"; return (' + jsExpr + ')')();
+
+    // ── VALIDATION: result is finite ──
+    if (!isFinite(result)) {
+      updateDisplay('Math Error', 'error');
+      showToast('Result is not a finite number!', 'error');
+      shakeDisplay();
+      shouldReset = true;
+      return;
+    }
+
+    // Round floating point noise
+    result = parseFloat(result.toPrecision(12));
+
+    let displayResult = result.toString();
+    if (displayResult.length > 14) displayResult = parseFloat(result.toExponential(6)).toString();
+
+    updateExpr(fullExpr + ' =');
+    updateDisplay(displayResult, 'result');
+
+    addHistory(fullExpr + ' = ' + displayResult, displayResult);
+    currentInput = displayResult;
+    expression   = '';
+    shouldReset  = true;
+
+  } catch(e) {
+    updateDisplay('Syntax Error', 'error');
+    showToast('Invalid expression! Check your input.', 'error');
+    shakeDisplay();
+    shouldReset = true;
+  }
+}
+
+// ───────────────────────────────────────────────
+//  SCIENTIFIC FUNCTIONS
+// ───────────────────────────────────────────────
+function getNum(label) {
+  let n = parseFloat(currentInput);
+  if (currentInput === '' || isNaN(n)) {
+    showToast('Enter a number first!', 'error');
+    shakeDisplay();
+    return null;
+  }
+  return n;
+}
+
+function sciResult(exprStr, val) {
+  if (!isFinite(val)) { showToast('Result is undefined for this input', 'error'); return; }
+  let r = parseFloat(val.toPrecision(10)).toString();
+  updateExpr(exprStr + ' =');
+  updateDisplay(r, 'result');
+  addHistory(exprStr + ' = ' + r, r);
+  currentInput = r;
+  expression   = '';
+  shouldReset  = true;
+}
+
+function calcSquare()  { let n=getNum(); if(n===null)return; sciResult(`(${n})²`, n*n); }
+function calcCube()    { let n=getNum(); if(n===null)return; sciResult(`(${n})³`, n*n*n); }
+function calcInverse() {
+  let n=getNum(); if(n===null)return;
+  if(n===0){showToast('Cannot compute 1/0','error');shakeDisplay();return;}
+  sciResult(`1/${n}`, 1/n);
+}
+function calcSqrt() {
+  let n=getNum(); if(n===null)return;
+  if(n<0){showToast('Cannot take √ of a negative number!','error');shakeDisplay();return;}
+  sciResult(`√(${n})`, Math.sqrt(n));
+}
+function calcSin() { let n=getNum(); if(n===null)return; sciResult(`sin(${n}°)`, Math.sin(n*Math.PI/180)); }
+function calcCos() { let n=getNum(); if(n===null)return; sciResult(`cos(${n}°)`, Math.cos(n*Math.PI/180)); }
+function calcTan() {
+  let n=getNum(); if(n===null)return;
+  if(n===90||n===270){showToast('tan(90°) is undefined!','error');shakeDisplay();return;}
+  sciResult(`tan(${n}°)`, Math.tan(n*Math.PI/180));
+}
+function calcLog() {
+  let n=getNum(); if(n===null)return;
+  if(n<=0){showToast('log is defined only for positive numbers!','error');shakeDisplay();return;}
+  sciResult(`log(${n})`, Math.log10(n));
+}
+function calcLn() {
+  let n=getNum(); if(n===null)return;
+  if(n<=0){showToast('ln is defined only for positive numbers!','error');shakeDisplay();return;}
+  sciResult(`ln(${n})`, Math.log(n));
+}
+function calcFactorial() {
+  let n=getNum(); if(n===null)return;
+  if(!Number.isInteger(n)||n<0){showToast('Factorial is defined for non-negative integers only!','error');shakeDisplay();return;}
+  if(n>20){showToast('Number too large for factorial (max 20)','error');shakeDisplay();return;}
+  let f=1; for(let i=2;i<=n;i++) f*=i;
+  sciResult(`${n}!`, f);
+}
+
+// ───────────────────────────────────────────────
+//  PROMPT MODE  (uses custom modal that mimics
+//               native prompt() + alert())
+// ───────────────────────────────────────────────
+let modalResolve = null;
+
+function showModal(title, msg, defaultVal = '') {
+  return new Promise(resolve => {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalMsg').textContent   = msg;
+    document.getElementById('modalInput').value       = defaultVal;
+    document.getElementById('modalOverlay').classList.add('open');
+    document.getElementById('modalInput').focus();
+    modalResolve = resolve;
+  });
+}
+
+function modalOk() {
+  const val = document.getElementById('modalInput').value.trim();
+  document.getElementById('modalOverlay').classList.remove('open');
+  if (modalResolve) { modalResolve(val); modalResolve = null; }
+}
+
+function modalCancel() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  if (modalResolve) { modalResolve(null); modalResolve = null; }
+}
+
+document.getElementById('modalInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') modalOk();
+  if (e.key === 'Escape') modalCancel();
+});
+
+// Custom alert using toast
+function jsAlert(msg, type='error') {
+  showToast('⚠ ' + msg, type);
+}
+
+async function promptCalc(op) {
+  let a, b, result, exprStr;
+
+  // ── PROMPT for first number ──
+  let rawA = await showModal('Enter First Number', 'Type a numeric value and click OK:');
+  if (rawA === null) { jsAlert('Operation cancelled.', 'info'); return; }
+
+  // ── VALIDATE first number ──
+  if (rawA.trim() === '') { jsAlert('Input cannot be empty!'); return; }
+  a = parseFloat(rawA);
+  if (isNaN(a)) { jsAlert(`"${rawA}" is not a valid number! Please enter digits only.`); return; }
+
+  if (op === 'sq') {
+    result  = a * a;
+    exprStr = `(${a})² = ${result}`;
+    updateExpr(`(${a})²`);
+    updateDisplay(result, 'result');
+    addHistory(exprStr, String(result));
+    showToast(`Square of ${a} = ${result}`, 'success');
+    return;
+  }
+
+  if (op === 'sqrt') {
+    if (a < 0) { jsAlert('Cannot take square root of a negative number!'); return; }
+    result  = parseFloat(Math.sqrt(a).toPrecision(10));
+    exprStr = `√(${a}) = ${result}`;
+    updateExpr(`√(${a})`);
+    updateDisplay(result, 'result');
+    addHistory(exprStr, String(result));
+    showToast(`√${a} = ${result}`, 'success');
+    return;
+  }
+
+  // ── PROMPT for second number ──
+  let rawB = await showModal('Enter Second Number', `You entered: ${a}\nNow enter the second number:`);
+  if (rawB === null) { jsAlert('Operation cancelled.', 'info'); return; }
+
+  if (rawB.trim() === '') { jsAlert('Second input cannot be empty!'); return; }
+  b = parseFloat(rawB);
+  if (isNaN(b)) { jsAlert(`"${rawB}" is not a valid number!`); return; }
+
+  // ── VALIDATE division by zero ──
+  if (op === '/' && b === 0) {
+    jsAlert('Division by zero is undefined! Enter a non-zero divisor.');
+    return;
+  }
+
+  // ── COMPUTE ──
+  switch(op) {
+    case '+': result = a + b; exprStr = `${a} + ${b}`; break;
+    case '-': result = a - b; exprStr = `${a} − ${b}`; break;
+    case '*': result = a * b; exprStr = `${a} × ${b}`; break;
+    case '/': result = a / b; exprStr = `${a} ÷ ${b}`; break;
+    case '%': result = a % b; exprStr = `${a} % ${b}`; break;
+  }
+
+  result = parseFloat(result.toPrecision(12));
+  updateExpr(exprStr + ' =');
+  updateDisplay(result, 'result');
+  addHistory(exprStr + ' = ' + result, String(result));
+  showToast(`Result: ${result}`, 'success');
+}
+
+// ───────────────────────────────────────────────
+//  HISTORY
+// ───────────────────────────────────────────────
+function addHistory(exprText, res) {
+  history.unshift({ expr: exprText, res });
+  if (history.length > 20) history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const list  = document.getElementById('historyList');
+  const empty = document.getElementById('historyEmpty');
+  if (history.length === 0) {
+    empty.style.display = '';
+    list.querySelectorAll('.history-item').forEach(i=>i.remove());
+    return;
+  }
+  empty.style.display = 'none';
+  list.querySelectorAll('.history-item').forEach(i=>i.remove());
+  history.forEach(h => {
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    item.innerHTML = `<span class="history-expr">${h.expr.replace(' = '+h.res,'')}</span><span class="history-res">${h.res}</span>`;
+    item.onclick = () => {
+      currentInput = h.res;
+      expression   = '';
+      shouldReset  = false;
+      updateDisplay(h.res, 'result');
+      updateExpr('');
+    };
+    list.appendChild(item);
+  });
+}
+
+function clearHistory() {
+  history = [];
+  renderHistory();
+  showToast('History cleared', 'info');
+}
+
+// ───────────────────────────────────────────────
+//  UI UTILITIES
+// ───────────────────────────────────────────────
+function shakeDisplay() {
+  const d = disp();
+  d.classList.remove('shake');
+  void d.offsetWidth;
+  d.classList.add('shake');
+}
+
+let toastTimer;
+function showToast(msg, type = 'error') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = 'toast show' + (type === 'info' ? ' info' : type === 'success' ? ' success' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ───────────────────────────────────────────────
+//  KEYBOARD SUPPORT
+// ───────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (document.getElementById('modalOverlay').classList.contains('open')) return;
+  if ('0123456789'.includes(e.key)) appendNum(e.key);
+  else if (e.key === '.') appendDot();
+  else if (e.key === '+') appendOp('+');
+  else if (e.key === '-') appendOp('-');
+  else if (e.key === '*') appendOp('*');
+  else if (e.key === '/') { e.preventDefault(); appendOp('/'); }
+  else if (e.key === '%') appendOp('%');
+  else if (e.key === 'Enter' || e.key === '=') calculate();
+  else if (e.key === 'Backspace') clearEntry();
+  else if (e.key === 'Escape') clearAll();
+});
+</script>
+</body>
+</html>
